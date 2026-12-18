@@ -1,0 +1,45 @@
+name: Publish Orbit Relay
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 2,10,18 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: orbit-relay-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Restore previous public snapshots
+        uses: actions/cache@v4
+        continue-on-error: true
+        with:
+          path: .history
+          key: public-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: public-v1-
+      - name: Check the public game listings
+        run: node refresh.mjs
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
